@@ -1,0 +1,288 @@
+{
+  "entities": {
+    "ProviderPublic": {
+      "title": "ProviderPublic",
+      "description": "Public directory profile for a real estate service provider or tradesperson in Jordan (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "categoryId": {
+          "type": "string",
+          "enum": [
+            "plumbing",
+            "electrical",
+            "hvac",
+            "contracting",
+            "tiling",
+            "painting",
+            "aluminum",
+            "brokerage",
+            "engineering",
+            "legal",
+            "moving",
+            "insulation"
+          ]
+        },
+        "categoryLabel": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "governorate": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "areas": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "yearsExperience": { "type": "number" },
+        "bio": { "type": "string", "minLength": 10, "maxLength": 600 },
+        "planId": { "type": "string", "enum": ["monthly_craft", "office_pro", "annual_gold"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "suspended"] },
+        "verifiedBadge": { "type": "boolean" },
+        "completedJobs": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "categoryId",
+        "categoryLabel",
+        "governorate",
+        "areas",
+        "yearsExperience",
+        "bio",
+        "planId",
+        "status",
+        "verifiedBadge",
+        "completedJobs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProviderPrivate": {
+      "title": "ProviderPrivate",
+      "description": "Private PII and bank transfer voucher metadata for a registered provider, isolated for owner and admin only.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "voucherCode": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "bankName": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "transferAmountJod": { "type": "number" },
+        "hasReceiptImage": { "type": "boolean" },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "email",
+        "phone",
+        "voucherCode",
+        "bankName",
+        "transferAmountJod",
+        "hasReceiptImage",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ReceiptImage": {
+      "title": "ReceiptImage",
+      "description": "Compressed bank transfer receipt image uploaded by a provider for admin verification.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mimeType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp"] },
+        "imageDataUrl": { "type": "string", "minLength": 20, "maxLength": 450000 },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "mimeType", "imageDataUrl", "uploadedAt"]
+    },
+    "ServiceRequest": {
+      "title": "ServiceRequest",
+      "description": "Citizen service request broadcast to all verified providers of the selected trade/activity.",
+      "type": "object",
+      "properties": {
+        "citizenUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "citizenDisplayName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "categoryId": {
+          "type": "string",
+          "enum": [
+            "plumbing",
+            "electrical",
+            "hvac",
+            "contracting",
+            "tiling",
+            "painting",
+            "aluminum",
+            "brokerage",
+            "engineering",
+            "legal",
+            "moving",
+            "insulation"
+          ]
+        },
+        "categoryLabel": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "governorate": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "area": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 800 },
+        "urgency": { "type": "string", "enum": ["urgent", "this_week", "scheduled"] },
+        "budgetHint": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["open", "in_progress", "completed", "cancelled"] },
+        "responsesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "citizenUid",
+        "citizenDisplayName",
+        "categoryId",
+        "categoryLabel",
+        "governorate",
+        "area",
+        "title",
+        "description",
+        "urgency",
+        "budgetHint",
+        "status",
+        "responsesCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RequestContact": {
+      "title": "RequestContact",
+      "description": "Private citizen contact phone and email for a service request, accessible only to owner, admin, and approved providers.",
+      "type": "object",
+      "properties": {
+        "citizenUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "email": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["citizenUid", "phone", "email", "createdAt"]
+    },
+    "RequestResponse": {
+      "title": "RequestResponse",
+      "description": "Approved provider's job quote or acceptance sent to a citizen's service request.",
+      "type": "object",
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "providerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "providerPhone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "estimatedPriceJod": { "type": "number" },
+        "message": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "requestId",
+        "providerUid",
+        "providerName",
+        "providerPhone",
+        "estimatedPriceJod",
+        "message",
+        "status",
+        "createdAt"
+      ]
+    },
+    "PropertyListing": {
+      "title": "PropertyListing",
+      "description": "Real estate listing in Jordan (apartments, villas, land, commercial) without direct PII.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "propertyType": { "type": "string", "enum": ["apartment", "villa", "land", "commercial", "farm"] },
+        "listingType": { "type": "string", "enum": ["sale", "rent"] },
+        "governorate": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "area": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "priceJod": { "type": "number" },
+        "areaSqm": { "type": "number" },
+        "bedrooms": { "type": "number" },
+        "bathrooms": { "type": "number" },
+        "description": { "type": "string", "minLength": 10, "maxLength": 800 },
+        "imageKey": { "type": "string", "enum": ["abdoun_villa", "interior_craft", "amman_hero", "engineering", "plumbing"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "sold"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "title",
+        "propertyType",
+        "listingType",
+        "governorate",
+        "area",
+        "priceJod",
+        "areaSqm",
+        "bedrooms",
+        "bathrooms",
+        "description",
+        "imageKey",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PropertyContact": {
+      "title": "PropertyContact",
+      "description": "Private contact phone for a property listing, readable only by signed-in users or admin.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "brokerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "phone", "brokerName", "createdAt"]
+    },
+    "AppMeta": {
+      "title": "AppMeta",
+      "description": "Sentinel metadata document tracking one-time initial database seeding.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededAt": { "type": "string", "format": "date-time" },
+        "seededBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["seeded", "seededAt", "seededBy"]
+    }
+  },
+  "firestore": {
+    "/providers_public/{providerId}": {
+      "schema": { "$ref": "#/entities/ProviderPublic" },
+      "description": "Public directory of real estate professionals and tradespeople."
+    },
+    "/providers_private/{providerId}": {
+      "schema": { "$ref": "#/entities/ProviderPrivate" },
+      "description": "Isolated PII and bank voucher details for providers."
+    },
+    "/receipt_images/{providerId}": {
+      "schema": { "$ref": "#/entities/ReceiptImage" },
+      "description": "Compressed bank transfer receipt images for admin approval."
+    },
+    "/service_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/ServiceRequest" },
+      "description": "Broadcast citizen job requests across all real estate trades."
+    },
+    "/request_contacts/{requestId}": {
+      "schema": { "$ref": "#/entities/RequestContact" },
+      "description": "Protected citizen contact phone/email for service requests."
+    },
+    "/service_requests/{requestId}/responses/{providerId}": {
+      "schema": { "$ref": "#/entities/RequestResponse" },
+      "description": "Provider quotes and acceptances for a given service request."
+    },
+    "/properties/{propertyId}": {
+      "schema": { "$ref": "#/entities/PropertyListing" },
+      "description": "Real estate property listings across Jordan."
+    },
+    "/property_contacts/{propertyId}": {
+      "schema": { "$ref": "#/entities/PropertyContact" },
+      "description": "Protected contact numbers for real estate listings."
+    },
+    "/app_meta/{docId}": {
+      "schema": { "$ref": "#/entities/AppMeta" },
+      "description": "Application metadata including seed sentinel."
+    }
+  }
+}

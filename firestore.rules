@@ -1,0 +1,519 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'aqaralqawasmi@gmail.com'
+      );
+    }
+
+    function isApprovedProvider() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/providers_public/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/providers_public/$(request.auth.uid)).data.status == 'approved';
+    }
+
+    function isValidCategory(cat) {
+      return cat in [
+        'plumbing', 'electrical', 'hvac', 'contracting',
+        'tiling', 'painting', 'aluminum', 'brokerage',
+        'engineering', 'legal', 'moving', 'insulation'
+      ];
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidProviderPublic(data) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'categoryId', 'categoryLabel',
+        'governorate', 'areas', 'yearsExperience', 'bio',
+        'planId', 'status', 'verifiedBadge', 'completedJobs',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'categoryId', 'categoryLabel',
+        'governorate', 'areas', 'yearsExperience', 'bio',
+        'planId', 'status', 'verifiedBadge', 'completedJobs',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+      data.categoryId is string && isValidCategory(data.categoryId) &&
+      data.categoryLabel is string && data.categoryLabel.size() >= 2 && data.categoryLabel.size() <= 80 &&
+      data.governorate is string && data.governorate.size() >= 2 && data.governorate.size() <= 40 &&
+      data.areas is string && data.areas.size() >= 2 && data.areas.size() <= 140 &&
+      data.yearsExperience is number && data.yearsExperience >= 0 && data.yearsExperience <= 70 &&
+      data.bio is string && data.bio.size() >= 10 && data.bio.size() <= 600 &&
+      data.planId in ['monthly_craft', 'office_pro', 'annual_gold'] &&
+      data.status in ['pending', 'approved', 'rejected', 'suspended'] &&
+      data.verifiedBadge is bool &&
+      data.completedJobs is number && data.completedJobs >= 0 && data.completedJobs <= 100000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidProviderPrivate(data) {
+      return data.keys().hasAll([
+        'uid', 'email', 'phone', 'voucherCode', 'bankName',
+        'transferAmountJod', 'hasReceiptImage', 'adminNote',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'email', 'phone', 'voucherCode', 'bankName',
+        'transferAmountJod', 'hasReceiptImage', 'adminNote',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 120 && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+      data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24 &&
+      data.voucherCode is string && data.voucherCode.size() >= 2 && data.voucherCode.size() <= 64 &&
+      data.bankName is string && data.bankName.size() >= 2 && data.bankName.size() <= 64 &&
+      data.transferAmountJod is number && data.transferAmountJod >= 1 && data.transferAmountJod <= 10000 &&
+      data.hasReceiptImage is bool &&
+      data.adminNote is string && data.adminNote.size() <= 300 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidReceiptImage(data) {
+      return data.keys().hasAll(['uid', 'mimeType', 'imageDataUrl', 'uploadedAt']) &&
+      data.keys().hasOnly(['uid', 'mimeType', 'imageDataUrl', 'uploadedAt']) &&
+      isValidId(data.uid) &&
+      data.mimeType in ['image/jpeg', 'image/png', 'image/webp'] &&
+      data.imageDataUrl is string && data.imageDataUrl.size() >= 20 && data.imageDataUrl.size() <= 450000 &&
+      data.imageDataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$') &&
+      data.uploadedAt is timestamp;
+    }
+
+    function isValidServiceRequest(data) {
+      return data.keys().hasAll([
+        'citizenUid', 'citizenDisplayName', 'categoryId', 'categoryLabel',
+        'governorate', 'area', 'title', 'description', 'urgency',
+        'budgetHint', 'status', 'responsesCount', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'citizenUid', 'citizenDisplayName', 'categoryId', 'categoryLabel',
+        'governorate', 'area', 'title', 'description', 'urgency',
+        'budgetHint', 'status', 'responsesCount', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.citizenUid) &&
+      data.citizenDisplayName is string && data.citizenDisplayName.size() >= 2 && data.citizenDisplayName.size() <= 80 &&
+      data.categoryId is string && isValidCategory(data.categoryId) &&
+      data.categoryLabel is string && data.categoryLabel.size() >= 2 && data.categoryLabel.size() <= 80 &&
+      data.governorate is string && data.governorate.size() >= 2 && data.governorate.size() <= 40 &&
+      data.area is string && data.area.size() >= 2 && data.area.size() <= 80 &&
+      data.title is string && data.title.size() >= 4 && data.title.size() <= 120 &&
+      data.description is string && data.description.size() >= 10 && data.description.size() <= 800 &&
+      data.urgency in ['urgent', 'this_week', 'scheduled'] &&
+      data.budgetHint is string && data.budgetHint.size() <= 60 &&
+      data.status in ['open', 'in_progress', 'completed', 'cancelled'] &&
+      data.responsesCount is number && data.responsesCount >= 0 && data.responsesCount <= 10000 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidRequestContact(data) {
+      return data.keys().hasAll(['citizenUid', 'phone', 'email', 'createdAt']) &&
+      data.keys().hasOnly(['citizenUid', 'phone', 'email', 'createdAt']) &&
+      isValidId(data.citizenUid) &&
+      data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24 &&
+      data.email is string && data.email.size() <= 120 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidRequestResponse(data) {
+      return data.keys().hasAll([
+        'requestId', 'providerUid', 'providerName', 'providerPhone',
+        'estimatedPriceJod', 'message', 'status', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'requestId', 'providerUid', 'providerName', 'providerPhone',
+        'estimatedPriceJod', 'message', 'status', 'createdAt'
+      ]) &&
+      isValidId(data.requestId) &&
+      isValidId(data.providerUid) &&
+      data.providerName is string && data.providerName.size() >= 2 && data.providerName.size() <= 80 &&
+      data.providerPhone is string && data.providerPhone.size() >= 7 && data.providerPhone.size() <= 24 &&
+      data.estimatedPriceJod is number && data.estimatedPriceJod >= 0 && data.estimatedPriceJod <= 1000000 &&
+      data.message is string && data.message.size() >= 5 && data.message.size() <= 500 &&
+      data.status in ['pending', 'accepted', 'declined'] &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidProperty(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'title', 'propertyType', 'listingType',
+        'governorate', 'area', 'priceJod', 'areaSqm',
+        'bedrooms', 'bathrooms', 'description', 'imageKey',
+        'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerUid', 'title', 'propertyType', 'listingType',
+        'governorate', 'area', 'priceJod', 'areaSqm',
+        'bedrooms', 'bathrooms', 'description', 'imageKey',
+        'status', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerUid) &&
+      data.title is string && data.title.size() >= 4 && data.title.size() <= 120 &&
+      data.propertyType in ['apartment', 'villa', 'land', 'commercial', 'farm'] &&
+      data.listingType in ['sale', 'rent'] &&
+      data.governorate is string && data.governorate.size() >= 2 && data.governorate.size() <= 40 &&
+      data.area is string && data.area.size() >= 2 && data.area.size() <= 80 &&
+      data.priceJod is number && data.priceJod >= 1 && data.priceJod <= 50000000 &&
+      data.areaSqm is number && data.areaSqm >= 1 && data.areaSqm <= 1000000 &&
+      data.bedrooms is number && data.bedrooms >= 0 && data.bedrooms <= 50 &&
+      data.bathrooms is number && data.bathrooms >= 0 && data.bathrooms <= 50 &&
+      data.description is string && data.description.size() >= 10 && data.description.size() <= 800 &&
+      data.imageKey in ['abdoun_villa', 'interior_craft', 'amman_hero', 'engineering', 'plumbing'] &&
+      data.status in ['pending', 'approved', 'sold'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPropertyContact(data) {
+      return data.keys().hasAll(['ownerUid', 'phone', 'brokerName', 'createdAt']) &&
+      data.keys().hasOnly(['ownerUid', 'phone', 'brokerName', 'createdAt']) &&
+      isValidId(data.ownerUid) &&
+      data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24 &&
+      data.brokerName is string && data.brokerName.size() >= 2 && data.brokerName.size() <= 80 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAppMeta(data) {
+      return data.keys().hasAll(['seeded', 'seededAt', 'seededBy']) &&
+      data.keys().hasOnly(['seeded', 'seededAt', 'seededBy']) &&
+      data.seeded is bool &&
+      data.seededAt is timestamp &&
+      data.seededBy is string && data.seededBy.size() <= 128;
+    }
+
+    // 4. Collection Rules
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    match /app_meta/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(docId) && isValidAppMeta(incoming()) && incoming().seededAt == request.time;
+      allow delete: if false;
+    }
+
+    match /providers_public/{providerId} {
+      allow get: if isValidId(providerId) && (
+        existing().status == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && existing().uid == request.auth.uid)
+      );
+      allow list: if existing().status == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && existing().uid == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(providerId) &&
+        isValidProviderPublic(incoming()) &&
+        (isAdmin() || (
+          providerId == request.auth.uid &&
+          incoming().uid == request.auth.uid &&
+          incoming().status == 'pending' &&
+          incoming().verifiedBadge == false &&
+          incoming().completedJobs == 0
+        )) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(providerId) &&
+        isValidProviderPublic(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().uid == request.auth.uid &&
+            existing().status != 'suspended' &&
+            incoming().status == existing().status &&
+            incoming().verifiedBadge == existing().verifiedBadge &&
+            incoming().completedJobs == existing().completedJobs &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'categoryId', 'categoryLabel', 'governorate',
+              'areas', 'yearsExperience', 'bio', 'planId', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(providerId) && isAdmin();
+    }
+
+    match /providers_private/{providerId} {
+      allow get: if isValidId(providerId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().uid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(providerId) &&
+        isValidProviderPrivate(incoming()) &&
+        (isAdmin() || (
+          providerId == request.auth.uid &&
+          incoming().uid == request.auth.uid &&
+          incoming().adminNote == ''
+        )) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(providerId) &&
+        isValidProviderPrivate(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().uid == request.auth.uid &&
+            incoming().adminNote == existing().adminNote &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'email', 'phone', 'voucherCode', 'bankName',
+              'transferAmountJod', 'hasReceiptImage', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(providerId) && isAdmin();
+    }
+
+    match /receipt_images/{providerId} {
+      allow get: if isValidId(providerId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().uid == request.auth.uid)
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().uid == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(providerId) &&
+        isValidReceiptImage(incoming()) &&
+        (isAdmin() || (providerId == request.auth.uid && incoming().uid == request.auth.uid)) &&
+        incoming().uploadedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(providerId) &&
+        isValidReceiptImage(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().uploadedAt == request.time && (
+          isAdmin() || (
+            existing().uid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['mimeType', 'imageDataUrl', 'uploadedAt'])
+          )
+        );
+
+      allow delete: if isValidId(providerId) && isAdmin();
+    }
+
+    match /service_requests/{requestId} {
+      allow get: if isValidId(requestId) && (
+        existing().status == 'open' ||
+        isAdmin() ||
+        (isSignedIn() && existing().citizenUid == request.auth.uid) ||
+        isApprovedProvider()
+      );
+      allow list: if existing().status == 'open' ||
+        isAdmin() ||
+        (isSignedIn() && existing().citizenUid == request.auth.uid) ||
+        isApprovedProvider();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        isValidServiceRequest(incoming()) &&
+        (isAdmin() || (
+          incoming().citizenUid == request.auth.uid &&
+          incoming().status == 'open' &&
+          incoming().responsesCount == 0
+        )) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        isValidServiceRequest(incoming()) &&
+        incoming().citizenUid == existing().citizenUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            existing().citizenUid == request.auth.uid &&
+            existing().status != 'completed' &&
+            existing().status != 'cancelled' &&
+            incoming().responsesCount == existing().responsesCount &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            isApprovedProvider() &&
+            existing().status == 'open' &&
+            incoming().responsesCount == existing().responsesCount + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['responsesCount', 'updatedAt']) &&
+            existsAfter(/databases/$(database)/documents/service_requests/$(requestId)/responses/$(request.auth.uid))
+          )
+        );
+
+      allow delete: if isValidId(requestId) && isAdmin();
+
+      match /responses/{providerId} {
+        allow get: if isValidId(requestId) && isValidId(providerId) && isSignedIn() && (
+          isAdmin() ||
+          existing().providerUid == request.auth.uid ||
+          get(/databases/$(database)/documents/service_requests/$(requestId)).data.citizenUid == request.auth.uid
+        );
+        allow list: if isValidId(requestId) && isSignedIn() && (
+          isAdmin() ||
+          existing().providerUid == request.auth.uid ||
+          get(/databases/$(database)/documents/service_requests/$(requestId)).data.citizenUid == request.auth.uid
+        );
+
+        allow create: if isVerifiedUser() &&
+          isValidId(requestId) &&
+          isValidId(providerId) &&
+          exists(/databases/$(database)/documents/service_requests/$(requestId)) &&
+          get(/databases/$(database)/documents/service_requests/$(requestId)).data.status == 'open' &&
+          isApprovedProvider() &&
+          providerId == request.auth.uid &&
+          isValidRequestResponse(incoming()) &&
+          incoming().requestId == requestId &&
+          incoming().providerUid == request.auth.uid &&
+          incoming().status == 'pending' &&
+          incoming().createdAt == request.time;
+
+        allow update: if isVerifiedUser() &&
+          isValidId(requestId) &&
+          isValidId(providerId) &&
+          isValidRequestResponse(incoming()) &&
+          incoming().requestId == existing().requestId &&
+          incoming().providerUid == existing().providerUid &&
+          incoming().createdAt == existing().createdAt && (
+            isAdmin() || (
+              get(/databases/$(database)/documents/service_requests/$(requestId)).data.citizenUid == request.auth.uid &&
+              existing().status == 'pending' &&
+              incoming().status in ['accepted', 'declined'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+            )
+          );
+
+        allow delete: if isValidId(requestId) && isValidId(providerId) && isAdmin();
+      }
+    }
+
+    match /request_contacts/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        isAdmin() ||
+        existing().citizenUid == request.auth.uid ||
+        isApprovedProvider()
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().citizenUid == request.auth.uid ||
+        isApprovedProvider()
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(requestId) &&
+        isValidRequestContact(incoming()) &&
+        (isAdmin() || incoming().citizenUid == request.auth.uid) &&
+        incoming().createdAt == request.time;
+
+      allow update: if isValidId(requestId) &&
+        isAdmin() &&
+        isValidRequestContact(incoming()) &&
+        incoming().citizenUid == existing().citizenUid &&
+        incoming().createdAt == existing().createdAt;
+
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    match /properties/{propertyId} {
+      allow get: if isValidId(propertyId) && (
+        existing().status == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && existing().ownerUid == request.auth.uid)
+      );
+      allow list: if existing().status == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && existing().ownerUid == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(propertyId) &&
+        isValidProperty(incoming()) &&
+        (isAdmin() || (
+          incoming().ownerUid == request.auth.uid &&
+          incoming().status == 'pending'
+        )) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(propertyId) &&
+        isValidProperty(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerUid == request.auth.uid &&
+            existing().status != 'sold' &&
+            incoming().status in ['pending', 'sold'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'priceJod', 'description', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(propertyId) && isAdmin();
+    }
+
+    match /property_contacts/{propertyId} {
+      allow get: if isValidId(propertyId) && isSignedIn() && (
+        isAdmin() ||
+        existing().ownerUid == request.auth.uid ||
+        (exists(/databases/$(database)/documents/properties/$(propertyId)) &&
+         get(/databases/$(database)/documents/properties/$(propertyId)).data.status == 'approved')
+      );
+      allow list: if isSignedIn() && (isAdmin() || existing().ownerUid == request.auth.uid);
+
+      allow create: if isVerifiedUser() &&
+        isValidId(propertyId) &&
+        isValidPropertyContact(incoming()) &&
+        (isAdmin() || incoming().ownerUid == request.auth.uid) &&
+        incoming().createdAt == request.time;
+
+      allow update: if isValidId(propertyId) &&
+        isAdmin() &&
+        isValidPropertyContact(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt;
+
+      allow delete: if isValidId(propertyId) && isAdmin();
+    }
+  }
+}
